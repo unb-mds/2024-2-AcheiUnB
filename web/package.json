@@ -11,7 +11,10 @@
     "format": "prettier --write \"src/**/*.{js,vue,css,html}\""
   },
   "dependencies": {
+    "@maplibre/maplibre-gl-leaflet": "^0.1.4",
     "axios": "^1.7.8",
+    "leaflet": "^1.9.4",
+    "maplibre-gl": "^6.20.0",
     "socket.io-client": "^4.8.1",
     "vue": "^3.5.12",
     "vue-router": "^4.4.5"

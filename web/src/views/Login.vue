@@ -29,19 +29,19 @@
             alt="Logo Microsoft"
             class="h-6 w-auto mr-4"
           />
-          <span class="font-bold font-inter text-lg md:text-xl">
-            Entrar com e-mail da UnB
-          </span>
+          <span class="font-bold font-inter text-lg md:text-xl"> Entrar com e-mail da UnB </span>
         </button>
       </div>
     </div>
 
     <div
       v-if="foundItems.length"
-class="relative flex flex-col items-center w-full max-w-4xl px-4 mt-16 lg:mt-10 lg:ml-10"
+      class="relative flex flex-col items-center w-full max-w-4xl px-4 mt-16 lg:mt-10 lg:ml-10"
       @click="animateButton()"
     >
-    <div class="grid grid-cols-1 md:grid-cols-2 xxl:grid-cols-3 gap-8 w-full justify-items-center">
+      <div
+        class="grid grid-cols-1 md:grid-cols-2 xxl:grid-cols-3 gap-8 w-full justify-items-center"
+      >
         <ItemCard
           v-for="item in foundItemsToDisplay"
           :key="item.id"
@@ -116,9 +116,7 @@ const itemsToShow = computed(() => {
   return windowWidth.value >= 1341 ? 6 : 4;
 });
 
-const foundItemsToDisplay = computed(() =>
-  foundItems.value.slice(0, itemsToShow.value)
-);
+const foundItemsToDisplay = computed(() => foundItems.value.slice(0, itemsToShow.value));
 
 function animateButton() {
   if (animatedButton.value) {
@@ -139,8 +137,9 @@ function animateButton() {
 }
 
 function redirectToLoginMicrosoft() {
-  window.location.href =
-    "https://login.microsoftonline.com/common/oauth2/v2.0/authorize?client_id=30194d95-b341-485e-8b37-cffcfc553414&scope=User.Read&response_type=code&state=Zay5NfY4tSn7JgvO&domain=alunos.unb.br";
+  const apiUrl = import.meta.env.VITE_API_URL || `${window.location.origin}/api`;
+  const backendUrl = apiUrl.replace(/\/api\/?$/, "");
+  window.location.href = `${backendUrl}/microsoft/login/`;
 }
 </script>
 

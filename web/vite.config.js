@@ -21,7 +21,9 @@ export default defineConfig({
     outDir: path.resolve(__dirname, "../API/AcheiUnB/static/dist"),
     manifest: true,
     emptyOutDir: true,
-    assetsDir: "static/dist/assets", // Pasta onde as imagens e outros arquivos estáticos serão armazenados
+    // O outDir já aponta para static/dist. Manter apenas "assets" evita
+    // gerar URLs duplicadas como /static/dist/static/dist/assets/.
+    assetsDir: "assets",
 
     rollupOptions: {
       output: {

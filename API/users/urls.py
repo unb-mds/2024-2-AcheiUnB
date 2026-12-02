@@ -3,6 +3,7 @@ from rest_framework.routers import DefaultRouter
 
 from .views import (
     BrandViewSet,
+    CampusGraphView,
     CategoryViewSet,
     ColorViewSet,
     ItemImageViewSet,
@@ -29,6 +30,7 @@ router.register(r"brands", BrandViewSet, basename="brand")
 router.register(r"items/(?P<item_id>[^/.]+)/images", ItemImageViewSet, basename="item-image")
 
 urlpatterns = [
+    path("campus-graph/", CampusGraphView.as_view(), name="campus-graph"),
     path("items/found/", ItemViewSet.as_view({"get": "list"}), name="found-items"),
     path("items/lost/", ItemViewSet.as_view({"get": "list"}), name="lost-items"),
     path("items/lost/my-items/", MyItemsLostView.as_view(), name="my-lost-items"),

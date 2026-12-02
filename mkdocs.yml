@@ -22,6 +22,8 @@ nav:
     - Sprint 14: sprints/sprint-14.md
   - Story Map: StoryMap.md
   - Arquitetura: Architecture.md
+  - Localização com mapa e grafos: localizacao-mapa-grafos.md
+  - Roteiro da apresentação: roteiro-apresentacao-mapa-grafos.md
   - Protótipo: front-end/figma.md
 
 theme:

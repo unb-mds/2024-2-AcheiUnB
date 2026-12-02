@@ -57,6 +57,15 @@ class Item(models.Model):
     status = models.CharField(max_length=10, choices=STATUS_CHOICES, default="lost")
     found_lost_date = models.DateTimeField(null=True, blank=True)
     created_at = models.DateTimeField(auto_now_add=True)
+    campus = models.CharField(
+        max_length=10,
+        choices=[("darcy", "Campus Darcy Ribeiro"), ("gama", "Campus Gama")],
+        null=True,
+        blank=True,
+    )
+    latitude = models.DecimalField(max_digits=9, decimal_places=6, null=True, blank=True)
+    longitude = models.DecimalField(max_digits=9, decimal_places=6, null=True, blank=True)
+    graph_node_id = models.CharField(max_length=40, null=True, blank=True)
 
     barcode = models.CharField(max_length=10, editable=False, blank=True)
     matches = models.ManyToManyField(

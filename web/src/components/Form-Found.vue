@@ -54,11 +54,28 @@
       </div>
 
       <div class="block relative mb-4 col-span-2">
+        <label for="campus" class="font-inter block text-azul text-sm font-bold mb-2 mt-4">
+          Campus <span class="text-red-500">*</span>
+        </label>
+        <select
+          id="campus"
+          v-model="item.campus"
+          class="w-full border rounded bg-white py-2 px-3 text-gray-700 leading-tight focus:outline-none focus:shadow-outline"
+          @change="handleCampusChange"
+        >
+          <option :value="null" disabled>Selecione o campus</option>
+          <option value="darcy">Campus Darcy Ribeiro — Asa Norte</option>
+          <option value="gama">Campus Gama</option>
+        </select>
+      </div>
+
+      <div v-if="item.campus === 'gama'" class="block relative mb-4 col-span-2">
         <label for="location" class="font-inter block text-azul text-sm font-bold mb-2 mt-4">
           Localização <span class="text-red-500">*</span>
         </label>
         <div class="relative">
           <input
+            id="location"
             type="text"
             v-model="searchLocation"
             placeholder="Pesquisar Localização..."
@@ -88,6 +105,13 @@
             </li>
           </ul>
         </div>
+        <p class="mt-2 text-xs text-gray-600">
+          No Campus Gama, a localização continua sendo escolhida pela lista de locais cadastrados.
+        </p>
+      </div>
+
+      <div v-if="item.campus === 'darcy'" class="mb-4 col-span-4">
+        <CampusLocationMap :model-value="mapLocation" @update:model-value="updateMapLocation" />
       </div>
 
       <div class="block relative mb-4 col-span-2">
@@ -252,11 +276,30 @@
           class="inline-block text-center rounded-full bg-laranja px-6 py-4 text-md font-bold text-white w-full md:w-1/2 lg:w-1/3 transition-all hover:bg-opacity-90 hover:scale-105 hover:shadow-lg shadow-md border-2 border-laranja border-opacity-80 disabled:opacity-50 disabled:cursor-not-allowed transform-gpu"
         >
           <span class="flex items-center justify-center">
-            <svg v-if="isSubmitting" class="animate-spin h-5 w-5 mr-2" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24">
-              <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle>
-              <path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"></path>
+            <svg
+              v-if="isSubmitting"
+              class="animate-spin h-5 w-5 mr-2"
+              xmlns="http://www.w3.org/2000/svg"
+              fill="none"
+              viewBox="0 0 24 24"
+            >
+              <circle
+                class="opacity-25"
+                cx="12"
+                cy="12"
+                r="10"
+                stroke="currentColor"
+                stroke-width="4"
+              ></circle>
+              <path
+                class="opacity-75"
+                fill="currentColor"
+                d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"
+              ></path>
             </svg>
-            <span class="text-lg">{{ isSubmitting ? "Enviando..." : (editMode ? "Salvar Alterações" : "Enviar") }}</span>
+            <span class="text-lg">{{
+              isSubmitting ? "Enviando..." : editMode ? "Salvar Alterações" : "Enviar"
+            }}</span>
           </span>
         </button>
       </div>
@@ -277,10 +320,12 @@
 import Form from "../models/Form";
 import Item from "../models/Item";
 import Alert from "./Alert.vue";
+import CampusLocationMap from "./CampusLocationMap.vue";
 import api from "../services/api";
 
 export default {
   name: "FormComponent",
+  components: { CampusLocationMap },
   data() {
     return {
       item: new Item(),
@@ -1182,25 +1227,38 @@ export default {
       default: null,
     },
   },
-  mounted() {
+  async mounted() {
+    await this.initializeLocations();
     if (this.editMode && this.existingItem) {
       this.item = Object.assign(new Item(), this.existingItem);
       this.previews.push(...this.existingItem.image_urls);
 
+      // Itens anteriores à funcionalidade pertencem ao fluxo original do Gama.
+      if (!this.item.campus && this.item.location) this.item.campus = "gama";
+      if (this.item.campus === "darcy") this.item.location = "";
+
       if (this.item.category) {
-        const cat = this.categories.find(c => c.category_id == this.item.category || c.id == this.item.category);
+        const cat = this.categories.find(
+          (c) => c.category_id == this.item.category || c.id == this.item.category,
+        );
         if (cat) this.searchCategory = cat.name;
       }
       if (this.item.location) {
-        const loc = this.locations.find(l => l.location_id == this.item.location || l.id == this.item.location);
+        const loc = this.locations.find(
+          (l) => l.location_id == this.item.location || l.id == this.item.location,
+        );
         if (loc) this.searchLocation = loc.name;
       }
       if (this.item.brand) {
-        const brand = this.brands.find(b => b.brand_id == this.item.brand || b.id == this.item.brand);
+        const brand = this.brands.find(
+          (b) => b.brand_id == this.item.brand || b.id == this.item.brand,
+        );
         if (brand) this.searchBrand = brand.name;
       }
       if (this.item.color) {
-        const color = this.colors.find(c => c.color_id == this.item.color || c.id == this.item.color);
+        const color = this.colors.find(
+          (c) => c.color_id == this.item.color || c.id == this.item.color,
+        );
         if (color) this.searchColor = color.name;
       }
 
@@ -1226,6 +1284,14 @@ export default {
     }
   },
   computed: {
+    mapLocation() {
+      return {
+        campus: this.item.campus,
+        latitude: this.item.latitude,
+        longitude: this.item.longitude,
+        graph_node_id: this.item.graph_node_id,
+      };
+    },
     filteredCategories() {
       return this.categories.filter((category) =>
         category.name.toLowerCase().includes(this.searchCategory.toLowerCase()),
@@ -1248,6 +1314,30 @@ export default {
     },
   },
   methods: {
+    updateMapLocation(location) {
+      Object.assign(this.item, { ...location, campus: "darcy", location: "" });
+    },
+    handleCampusChange() {
+      this.showLocationDropdown = false;
+      if (this.item.campus === "darcy") {
+        this.item.location = "";
+        this.searchLocation = "";
+        return;
+      }
+
+      this.item.latitude = null;
+      this.item.longitude = null;
+      this.item.graph_node_id = null;
+    },
+    hasValidCampusLocation() {
+      if (this.item.campus === "gama") return Boolean(this.item.location);
+      if (this.item.campus === "darcy") {
+        return Boolean(
+          this.item.latitude != null && this.item.longitude != null && this.item.graph_node_id,
+        );
+      }
+      return false;
+    },
     async initializeCategories() {
       try {
         const result = await api.get("/categories/");
@@ -1262,11 +1352,9 @@ export default {
     async initializeLocations() {
       try {
         const result = await api.get("/locations/");
-        this.locations = result.data.results;
+        this.locations = result.data.results || result.data;
       } catch {
-        console.log("Erro ao carregar locais");
-        this.alertMessage = "Erro ao carregar locais.";
-        this.submitError = true;
+        console.log("Não foi possível atualizar os locais; usando a lista local.");
       }
     },
 
@@ -1292,18 +1380,18 @@ export default {
       }
     },
     async save() {
-    if (this.isSubmitting) return;
-        this.isSubmitting = true;
-        this.alertMessage = '';
-        this.submitError = false;
+      if (this.isSubmitting) return;
+      this.isSubmitting = true;
+      this.alertMessage = "";
+      this.submitError = false;
 
       this.item.status = "found";
       const form = new Form(this.item);
 
-      if (!form.validate()) {
+      if (!form.validate() || !this.hasValidCampusLocation()) {
         this.alertMessage = "Verifique os campos marcados com *.";
         this.submitError = true;
-        this.isSubmitting = false
+        this.isSubmitting = false;
         return;
       }
 
@@ -1311,14 +1399,14 @@ export default {
         const selectedDate = new Date(this.item.foundDate);
         const currentDate = new Date();
         currentDate.setHours(0, 0, 0, 0);
-        
+
         if (selectedDate > currentDate) {
           this.alertMessage = "Ops! Não é possível selecionar uma data no futuro.";
           this.submitError = true;
           this.isSubmitting = false;
           return;
         }
-        
+
         const formattedFoundLostDate = this.formatFoundLostDate();
         form.setFieldValue("found_lost_date", formattedFoundLostDate);
       }
@@ -1346,7 +1434,6 @@ export default {
           /*for (let pair of formData.entries()) {
             console.log(pair[0], pair[1]);
           }*/
-
         } else {
           await api.post("/items/", formData);
           this.formSubmitted = true;
@@ -1357,8 +1444,7 @@ export default {
       } catch (error) {
         this.alertMessage = "Erro ao publicar item.";
         this.submitError = true;
-      }
-      finally {
+      } finally {
         this.isSubmitting = false;
       }
     },
