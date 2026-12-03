@@ -1,20 +1,35 @@
 {
   "index.html": {
-    "file": "js/index-BKNERMjL.js",
+    "file": "js/index-CKkYe_Jn.js",
     "name": "index",
     "src": "index.html",
     "isEntry": true,
     "css": [
-      "assets/index-Dp4vu6Pv.css"
+      "assets/index-IFls80Zv.css"
     ],
     "assets": [
+      "assets/Favicon2-GhYJHopS.png",
+      "assets/maplibre-gl-worker-B9FtPRkf.mjs",
       "assets/Favicon-DZaE_dAz.png",
-      "assets/default-avatar-BpcudYYH.png"
+      "assets/default-avatar-BpcudYYH.png",
+      "assets/Favicon3-Dkcl5vQE.png"
     ]
+  },
+  "node_modules/maplibre-gl/dist/maplibre-gl-worker.mjs": {
+    "file": "assets/maplibre-gl-worker-B9FtPRkf.mjs",
+    "src": "node_modules/maplibre-gl/dist/maplibre-gl-worker.mjs"
   },
   "src/assets/icons/Favicon.png": {
     "file": "assets/Favicon-DZaE_dAz.png",
     "src": "src/assets/icons/Favicon.png"
+  },
+  "src/assets/icons/Favicon2.png": {
+    "file": "assets/Favicon2-GhYJHopS.png",
+    "src": "src/assets/icons/Favicon2.png"
+  },
+  "src/assets/icons/Favicon3.png": {
+    "file": "assets/Favicon3-Dkcl5vQE.png",
+    "src": "src/assets/icons/Favicon3.png"
   },
   "src/assets/images/default-avatar.png": {
     "file": "assets/default-avatar-BpcudYYH.png",
