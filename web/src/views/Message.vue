@@ -46,7 +46,8 @@
             <div class="bg-laranja text-white p-3 rounded-2xl max-w-[70%] break-words shadow-md">
               <p class="text-sm">{{ message.content }}</p>
               <div class="flex items-center justify-end mt-1">
-                <span v-if="message.is_read" class="text-xs mr-1 text-white">
+                <!-- Check de mensagem lida - COMENTADO PARA NÃO MOSTRAR VISUALMENTE -->
+                <!-- <span v-if="message.is_read" class="text-xs mr-1 text-white">
                   <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" fill="currentColor" class="inline-block" viewBox="0 0 16 16">
                     <path d="M8.97 4.97a.75.75 0 0 1 1.07 1.05l-3.99 4.99a.75.75 0 0 1-1.08.02L2.324 8.384a.75.75 0 1 1 1.06-1.06l2.094 2.093L8.95 4.992a.252.252 0 0 1 .02-.022zm-.92 5.14.92.92a.75.75 0 0 0 1.079-.02l3.992-4.99a.75.75 0 1 0-1.091-1.028L9.477 9.417l-.485-.486-.943 1.179z"/>
                   </svg>
@@ -55,7 +56,7 @@
                   <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" fill="currentColor" class="inline-block" viewBox="0 0 16 16">
                     <path d="M10.97 4.97a.75.75 0 0 1 1.07 1.05l-3.99 4.99a.75.75 0 0 1-1.08.02L4.324 8.384a.75.75 0 1 1 1.06-1.06l2.094 2.093 3.473-4.425a.267.267 0 0 1 .02-.022z"/>
                   </svg>
-                </span>
+                </span> -->
                 <span class="text-xs opacity-75">
                   {{ formatTime(message.timestamp) }}
                 </span>
@@ -181,7 +182,7 @@ const connectWebSocket = () => {
     }
   });
 
-  // Adicionar validação no recebimento de mensagens via WebSocket
+  // Adicionado handler para quando uma mensagem é recebida
   socket.value.on("receive_message", (data) => {
     console.log("Nova mensagem recebida via Socket.IO:", data);
 
@@ -198,11 +199,13 @@ const connectWebSocket = () => {
     
     scrollToBottom();
     
+    // Marcar mensagem como lida se não for do usuário atual
     if (data.sender !== currentUser.value?.id) {
       markMessageAsRead(data.id);
     }
   });
   
+  // Listener para atualização de status de mensagens
   socket.value.on("message_status_updated", (data) => {
     console.log("Status de mensagem atualizado:", data);
     if (data.chat_id === chatroomId.value) {
@@ -288,6 +291,7 @@ const fetchMessages = async () => {
     // Processar as mensagens para agrupá-las por data
     processMessages();
     
+    // Marcar mensagens como lidas
     markMessagesAsRead();
     
     setTimeout(() => {
@@ -300,6 +304,7 @@ const fetchMessages = async () => {
   }
 };
 
+// Função para marcar mensagens como lidas
 const markMessagesAsRead = async () => {
   if (!chatroomId.value || !currentUser.value?.id) return;
   
@@ -336,7 +341,7 @@ const markMessagesAsRead = async () => {
   }
 };
 
-// Marcar uma mensagem específica como lida
+// Função para marcar uma mensagem específica como lida
 const markMessageAsRead = async (messageId) => {
   if (!chatroomId.value || !currentUser.value?.id) return;
   
@@ -358,7 +363,7 @@ const markMessageAsRead = async (messageId) => {
   }
 };
 
-// Atualizar localmente o status das mensagens
+// Função para atualizar localmente o status das mensagens
 const updateMessagesReadStatus = (messageIds) => {
   messages.value = messages.value.map(msg => {
     if (messageIds.includes(msg.id)) {
@@ -418,6 +423,11 @@ const fetchChatroomData = async () => {
 };
 const messagesContainer = ref(null);
 
+// Função para lidar com o foco no input
+const handleInputFocus = () => {
+  // Marcar mensagens como lidas quando o usuário foca no input
+  markMessagesAsRead();
+};
 
 const scrollToBottom = () => {
   const container = messagesContainer.value;
@@ -538,13 +548,14 @@ onMounted(async () => {
   setTimeout(() => {
     scrollToBottom();
   }, 300);
-  
-  // Limpeza ao desmontar o componente
-  return () => {
-    if (socket.value) {
-      socket.value.disconnect();
-    }
-  };
+});
+
+// Cleanup ao desmontar o componente
+onBeforeUnmount(() => {
+  if (socket.value) {
+    socket.value.disconnect();
+  }
+  window.removeEventListener('click', closeEmojiPickerOnClickOutside);
 });
 
 </script>

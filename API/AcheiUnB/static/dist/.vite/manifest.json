@@ -1,15 +1,14 @@
 {
   "index.html": {
-    "file": "js/index-CKkYe_Jn.js",
+    "file": "js/index-5pfrOrBH.js",
     "name": "index",
     "src": "index.html",
     "isEntry": true,
     "css": [
-      "assets/index-IFls80Zv.css"
+      "assets/index-kWg-kS1O.css"
     ],
     "assets": [
       "assets/Favicon2-GhYJHopS.png",
-      "assets/maplibre-gl-worker-B9FtPRkf.mjs",
       "assets/Favicon-DZaE_dAz.png",
       "assets/default-avatar-BpcudYYH.png",
       "assets/Favicon3-Dkcl5vQE.png"
