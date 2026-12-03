@@ -46,7 +46,15 @@
           <h3 style="margin: 0; font-size: 18px; color: #333">
             {{ match.name }}
           </h3>
-          <p><strong>Local:</strong> {{ match.location }}</p>
+          <p>Local: {{ match.location }}</p>
+          Foi cadastrado um item com altas chances de ser o seu!
+          </strong>
+          <p>
+            <strong>
+            Foi cadastrado um item que pode ser o seu!
+            </strong>
+          </p>
+          {% endif %}
           <p>
             <strong>Descrição:</strong> {{ match.description|default:"Sem descrição" }}
           </p>

@@ -325,7 +325,6 @@ class CategoryViewSetTests(APITestCase):
         assert response.status_code == 200
 
         if isinstance(response.data, list):
-
             assert len(response.data) == 1
         else:
             assert len(response.data["results"]) == 1
@@ -363,15 +362,32 @@ class MicrosoftLoginTests(TestCase):
     def setUp(self):
         self.client = Client()
 
-    def test_microsoft_login_redirect(self):
+    @patch("users.views.ConfidentialClientApplication")
+    def test_microsoft_login_redirect(self, mock_application):
+        auth_flow = {
+            "auth_uri": "https://login.microsoftonline.com/test-authorize",
+            "state": "test-state",
+        }
+        mock_application.return_value.initiate_auth_code_flow.return_value = auth_flow
+
         response = self.client.get("/microsoft/login/")
+
         assert response.status_code == 302
         assert "https://login.microsoftonline.com" in response.url
+        assert self.client.session["microsoft_auth_flow"] == auth_flow
 
 
 class MicrosoftCallbackTests(TestCase):
     def setUp(self):
         self.client = Client()
+
+    def store_auth_flow(self):
+        session = self.client.session
+        session["microsoft_auth_flow"] = {
+            "state": "test-state",
+            "redirect_uri": "http://localhost:8000/microsoft/callback/",
+        }
+        session.save()
 
     def test_microsoft_callback_no_code(self):
         response = self.client.get("/microsoft/callback/")
@@ -379,22 +395,65 @@ class MicrosoftCallbackTests(TestCase):
         data = json.loads(response.content.decode())
         assert data.get("error") == "Código de autorização não fornecido."
 
-    @patch("users.views.ConfidentialClientApplication.acquire_token_by_authorization_code")
-    def test_microsoft_callback_token_error(self, mock_acquire):
-        mock_acquire.return_value = {}
-        response = self.client.get("/microsoft/callback/?code=testcode")
+    @patch("users.views.ConfidentialClientApplication")
+    def test_microsoft_callback_token_error(self, mock_application):
+        self.store_auth_flow()
+        mock_application.return_value.acquire_token_by_auth_code_flow.return_value = {}
+
+        response = self.client.get("/microsoft/callback/?code=testcode&state=test-state")
+
         assert response.status_code == 400
         data = json.loads(response.content.decode())
         assert "Falha ao adquirir token de acesso" in data.get("error", "")
 
-    @patch("users.views.ConfidentialClientApplication.acquire_token_by_authorization_code")
+    @patch("users.views.ConfidentialClientApplication")
     @patch("users.views.fetch_user_data", side_effect=Exception("Erro ao buscar dados"))
-    def test_microsoft_callback_fetch_user_data_error(self, mock_fetch, mock_acquire):
-        mock_acquire.return_value = {"access_token": "token123"}
-        response = self.client.get("/microsoft/callback/?code=testcode")
+    def test_microsoft_callback_fetch_user_data_error(self, mock_fetch, mock_application):
+        self.store_auth_flow()
+        mock_application.return_value.acquire_token_by_auth_code_flow.return_value = {
+            "access_token": "token123"
+        }
+
+        response = self.client.get("/microsoft/callback/?code=testcode&state=test-state")
+
         assert response.status_code == 500
         data = json.loads(response.content.decode())
         assert "Erro ao buscar dados" in data.get("error", "")
+
+    @patch("users.views.ConfidentialClientApplication")
+    def test_microsoft_callback_rejects_invalid_state(self, mock_application):
+        self.store_auth_flow()
+        mock_application.return_value.acquire_token_by_auth_code_flow.side_effect = ValueError(
+            "state mismatch"
+        )
+
+        response = self.client.get("/microsoft/callback/?code=testcode&state=invalid-state")
+
+        assert response.status_code == 400
+        data = json.loads(response.content.decode())
+        assert data["error"] == "Resposta de autenticação inválida ou expirada."
+
+    @patch("users.views.FRONTEND_URL", "http://localhost:8000")
+    @patch("users.views.ConfidentialClientApplication")
+    @patch("users.views.fetch_user_data")
+    @patch("users.views.save_or_update_user")
+    def test_microsoft_callback_redirects_to_local_frontend(
+        self, mock_save_user, mock_fetch, mock_application
+    ):
+        user = User.objects.create_user(username="local-user", email="local@unb.br")
+        self.store_auth_flow()
+        mock_application.return_value.acquire_token_by_auth_code_flow.return_value = {
+            "access_token": "token123"
+        }
+        mock_fetch.return_value = {"userPrincipalName": "local@unb.br"}
+        mock_save_user.return_value = (user, True)
+
+        response = self.client.get("/microsoft/callback/?code=testcode&state=test-state")
+
+        assert response.status_code == 302
+        assert response.url == "http://localhost:8000/#/found"
+        assert not response.cookies["access_token"]["secure"]
+        assert response.cookies["access_token"]["samesite"] == "Lax"
 
 
 # =====================================================

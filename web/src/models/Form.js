@@ -16,15 +16,20 @@ export default class FormModel {
 
   toFormData() {
     const formData = new FormData();
+    const nullableMapFields = new Set(["campus", "latitude", "longitude", "graph_node_id"]);
 
     for (const [key, value] of Object.entries(this.entity)) {
-      if (key !== "requiredFields" && value !== undefined && value !== null) {
+      const shouldAppend =
+        key !== "requiredFields" &&
+        value !== undefined &&
+        (value !== null || nullableMapFields.has(key));
+      if (shouldAppend) {
         if (Array.isArray(value)) {
           value.forEach((elemento, index) => {
             formData.append(`${key}[${index}]`, elemento);
           });
         } else {
-          formData.append(key, value ?? null);
+          formData.append(key, value ?? "");
         }
       }
     }

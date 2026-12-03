@@ -261,6 +261,212 @@ class MatchTestCase(TestCase):
         assert self.item_found in matches
         assert self.item_irrelevante not in matches
 
+    def test_darcy_matches_use_graph_proximity(self):
+        map_lost = Item.objects.create(
+            user=self.user1,
+            name="Notebook no ICC",
+            category=self.category1,
+            color=self.color1,
+            brand=self.brand1,
+            status="lost",
+            campus="darcy",
+            latitude=-15.763200,
+            longitude=-47.870000,
+            graph_node_id="icc_center",
+        )
+        nearby_found = Item.objects.create(
+            user=self.user2,
+            name="Notebook próximo",
+            category=self.category1,
+            color=self.color1,
+            brand=self.brand1,
+            status="found",
+            campus="darcy",
+            latitude=-15.765022,
+            longitude=-47.867819,
+            graph_node_id="icc_south",
+        )
+        distant_found = Item.objects.create(
+            user=self.user2,
+            name="Notebook distante",
+            category=self.category1,
+            color=self.color1,
+            brand=self.brand1,
+            status="found",
+            campus="darcy",
+            latitude=-15.768561,
+            longitude=-47.866600,
+            graph_node_id="fs",
+        )
+
+        matches = get_potential_matches(
+            map_lost,
+            opposite_status="found",
+            max_distance=0,
+            max_location_hops=2,
+        )
+
+        assert matches == [nearby_found]
+        assert distant_found not in matches
+
+    def test_darcy_matches_items_at_same_point_before_other_points(self):
+        map_lost = Item.objects.create(
+            user=self.user1,
+            name="Celular no IB",
+            category=self.category1,
+            color=self.color1,
+            brand=self.brand1,
+            status="lost",
+            campus="darcy",
+            latitude=-15.767400,
+            longitude=-47.866000,
+            graph_node_id="ib",
+        )
+        same_point = Item.objects.create(
+            user=self.user2,
+            name="Celular no IB",
+            category=self.category1,
+            color=self.color1,
+            brand=self.brand1,
+            status="found",
+            campus="darcy",
+            latitude=-15.767400,
+            longitude=-47.866000,
+            graph_node_id="ib",
+        )
+        two_hops = Item.objects.create(
+            user=self.user2,
+            name="Celular na FS",
+            category=self.category1,
+            color=self.color1,
+            brand=self.brand1,
+            status="found",
+            campus="darcy",
+            latitude=-15.768561,
+            longitude=-47.866600,
+            graph_node_id="fs",
+        )
+
+        matches = get_potential_matches(
+            map_lost,
+            opposite_status="found",
+            max_distance=0,
+            max_location_hops=2,
+        )
+
+        assert matches == [same_point, two_hops]
+
+    def test_darcy_match_data_uses_graph_node_name_and_hops(self):
+        map_lost = Item.objects.create(
+            user=self.user1,
+            name="Notebook no ICC",
+            category=self.category1,
+            color=self.color1,
+            brand=self.brand1,
+            status="lost",
+            campus="darcy",
+            latitude=-15.763200,
+            longitude=-47.870000,
+            graph_node_id="icc_center",
+        )
+        map_found = Item.objects.create(
+            user=self.user2,
+            name="Notebook no ICC Sul",
+            category=self.category1,
+            color=self.color1,
+            brand=self.brand1,
+            status="found",
+            campus="darcy",
+            latitude=-15.765022,
+            longitude=-47.867819,
+            graph_node_id="icc_south",
+        )
+
+        data = generate_match_data([map_found], target_item=map_lost)
+
+        assert data[0]["location"] == "ICC Sul"
+        assert data[0]["location_hops"] == 1
+        assert data[0]["distance_label"] == "1 ligação de distância no grafo"
+
+    def test_gama_match_stays_exact_and_does_not_cross_to_darcy(self):
+        gama_lost = Item.objects.create(
+            user=self.user1,
+            name="Mochila no Gama",
+            category=self.category1,
+            location=self.location1,
+            color=self.color1,
+            brand=self.brand1,
+            status="lost",
+            campus="gama",
+        )
+        gama_found = Item.objects.create(
+            user=self.user2,
+            name="Mochila encontrada no Gama",
+            category=self.category1,
+            location=self.location1,
+            color=self.color1,
+            brand=self.brand1,
+            status="found",
+            campus="gama",
+        )
+        darcy_found = Item.objects.create(
+            user=self.user2,
+            name="Mochila no Darcy",
+            category=self.category1,
+            color=self.color1,
+            brand=self.brand1,
+            status="found",
+            campus="darcy",
+            latitude=-15.767400,
+            longitude=-47.866000,
+            graph_node_id="ib",
+        )
+
+        matches = get_potential_matches(
+            gama_lost, opposite_status="found", max_distance=2
+        )
+
+        assert matches == [gama_found]
+        assert darcy_found not in matches
+
+    @patch("users.tasks.send_match_notification.delay")
+    def test_found_darcy_item_notifies_lost_user_with_graph_distance(
+        self, mock_send_match_notification
+    ):
+        lost_item = Item.objects.create(
+            user=self.user1,
+            name="Fone perdido na FS",
+            category=self.category1,
+            color=self.color1,
+            brand=self.brand1,
+            status="lost",
+            campus="darcy",
+            latitude=-15.768561,
+            longitude=-47.866600,
+            graph_node_id="fs",
+        )
+        found_item = Item.objects.create(
+            user=self.user2,
+            name="Fone encontrado no IB",
+            category=self.category1,
+            color=self.color1,
+            brand=self.brand1,
+            status="found",
+            campus="darcy",
+            latitude=-15.767400,
+            longitude=-47.866000,
+            graph_node_id="ib",
+        )
+
+        find_and_notify_matches(found_item, max_distance=0, max_location_hops=2)
+
+        assert found_item in lost_item.matches.all()
+        mock_send_match_notification.assert_called_once()
+        notification_matches = mock_send_match_notification.call_args.kwargs["matches"]
+        assert notification_matches[0]["distance_label"] == (
+            "2 ligações de distância no grafo"
+        )
+
     def test_generate_match_data(self):
         matches = [self.item_found]
         match_data = generate_match_data(matches)

@@ -16,6 +16,15 @@ SECRET_KEY = "django-insecure-%7=()&6sxvzdq68n)q^8n)g6#kw8p=45v)(hp^t%@*e4ty=##u
 
 DEBUG = True
 
+# As arestas do grafo ficam ocultas por padrão para usuários finais. O
+# desenvolvedor pode habilitá-las localmente com CAMPUS_GRAPH_SHOW_EDGES=true.
+CAMPUS_GRAPH_SHOW_EDGES = os.getenv("CAMPUS_GRAPH_SHOW_EDGES", "false").lower() in {
+    "1",
+    "true",
+    "yes",
+    "on",
+}
+
 ALLOWED_HOSTS = ["*"]
 AUTH_USER_MODEL = "auth.User"
 MEDIA_URL = "/media/"

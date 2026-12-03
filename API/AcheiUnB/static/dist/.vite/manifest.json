@@ -14,6 +14,10 @@
       "assets/Favicon3-Dkcl5vQE.png"
     ]
   },
+  "node_modules/maplibre-gl/dist/maplibre-gl-worker.mjs": {
+    "file": "assets/maplibre-gl-worker-B9FtPRkf.mjs",
+    "src": "node_modules/maplibre-gl/dist/maplibre-gl-worker.mjs"
+  },
   "src/assets/icons/Favicon.png": {
     "file": "assets/Favicon-DZaE_dAz.png",
     "src": "src/assets/icons/Favicon.png"

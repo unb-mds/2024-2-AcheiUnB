@@ -2,7 +2,6 @@ import logging
 import os
 from datetime import datetime
 
-import cloudinary
 import cloudinary.uploader
 import requests
 from django.contrib.auth import get_user_model, login
@@ -24,6 +23,11 @@ from rest_framework.views import APIView
 from rest_framework.viewsets import ModelViewSet
 from rest_framework_simplejwt.tokens import RefreshToken
 
+from .campus_graph import (
+    get_campus_graph,
+    parse_graph_query,
+    serialize_campus_options,
+)
 from .filters import ItemFilter
 from .models import Brand, Category, Color, Item, ItemImage, Location, UserProfile
 from .serializers import (
@@ -109,7 +113,9 @@ CLIENT_ID = os.getenv("MICROSOFT_CLIENT_ID")
 CLIENT_SECRET = os.getenv("MICROSOFT_CLIENT_SECRET")
 AUTHORITY = os.getenv("AUTHORITY")
 REDIRECT_URI = os.getenv("REDIRECT_URI")
+FRONTEND_URL = os.getenv("FRONTEND_URL", "http://localhost:8000").rstrip("/")
 SCOPES = ["User.Read", "email"]
+MICROSOFT_AUTH_FLOW_SESSION_KEY = "microsoft_auth_flow"
 logger = logging.getLogger(__name__)
 User = get_user_model()
 
@@ -151,7 +157,6 @@ class ItemViewSet(ModelViewSet):
         return super().create(request, *args, **kwargs)
 
     def get_queryset(self):
-
         self.request.query_params.get("status", None)
         if "found" in self.request.path:
             return (
@@ -200,6 +205,45 @@ class ItemViewSet(ModelViewSet):
             user=self.request.user if self.request.user.is_authenticated else None
         )
         self.schedule_match_task(item)
+
+
+class CampusGraphView(APIView):
+    """Expõe o grafo do campus e uma vizinhança calculada por BFS."""
+
+    permission_classes = [IsAuthenticatedOrReadOnly]
+
+    def get(self, request):
+        campus_id = request.query_params.get("campus", "darcy")
+        campus_graph = get_campus_graph(campus_id)
+        if campus_graph is None:
+            return Response(
+                {"detail": "O mapa e o grafo estão disponíveis apenas para 'darcy'."},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+
+        graph_data = campus_graph.serialize()
+        graph_data["campuses"] = serialize_campus_options()
+        try:
+            graph_query = parse_graph_query(request.query_params, campus_graph)
+        except ValueError as error:
+            return Response(
+                {"detail": str(error)},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+
+        if graph_query is None:
+            return Response(graph_data)
+
+        latitude, longitude, max_depth = graph_query
+        nearest_node = campus_graph.nearest_node(latitude, longitude)
+        graph_data.update(
+            {
+                "nearest_node": nearest_node,
+                "nearby_nodes": campus_graph.nearby_nodes(nearest_node, max_depth=max_depth),
+                "max_depth": max_depth,
+            }
+        )
+        return Response(graph_data)
 
 
 """ Estrutura de match para implementação futura
@@ -475,31 +519,32 @@ def save_or_update_user(user_data, access_token=None):
 
 def microsoft_login(request):
     """
-    Inicia o fluxo de login com a Microsoft e redireciona o usuário automaticamente.
+    Inicia o Authorization Code Flow e guarda o estado antifalsificação na sessão.
     """
     app = ConfidentialClientApplication(
         client_id=CLIENT_ID, client_credential=CLIENT_SECRET, authority=AUTHORITY
     )
-    auth_url = app.get_authorization_request_url(scopes=SCOPES, redirect_uri=REDIRECT_URI)
-    return redirect(auth_url)
+    auth_flow = app.initiate_auth_code_flow(scopes=SCOPES, redirect_uri=REDIRECT_URI)
+    if "auth_uri" not in auth_flow:
+        logger.error("Não foi possível iniciar o login Microsoft: %s", auth_flow)
+        return JsonResponse(
+            {"error": "Não foi possível iniciar o login com a Microsoft."}, status=500
+        )
+
+    request.session[MICROSOFT_AUTH_FLOW_SESSION_KEY] = auth_flow
+    return redirect(auth_flow["auth_uri"])
 
 
-def microsoft_callback(request):
-    """
-    Processa o callback da Microsoft após o login.
-    """
-    authorization_code = request.GET.get("code")
-    if not authorization_code:
-        logger.error("Código de autorização não fornecido.")
-        return JsonResponse({"error": "Código de autorização não fornecido."}, status=400)
-
+def complete_microsoft_login(request, auth_flow):
+    """Troca o código por tokens e conclui a sessão local do usuário."""
     app = ConfidentialClientApplication(
         client_id=CLIENT_ID, client_credential=CLIENT_SECRET, authority=AUTHORITY
     )
 
     try:
-        token_response = app.acquire_token_by_authorization_code(
-            code=authorization_code, scopes=SCOPES, redirect_uri=REDIRECT_URI
+        token_response = app.acquire_token_by_auth_code_flow(
+            auth_flow,
+            request.GET.dict(),
         )
         if "access_token" in token_response:
             access_token = token_response["access_token"]
@@ -512,24 +557,57 @@ def microsoft_callback(request):
 
             refresh = RefreshToken.for_user(user)
             jwt_access = str(refresh.access_token)
-            str(refresh)
 
-            response = HttpResponseRedirect("https://acheiunb.com.br/#/found")
+            response = HttpResponseRedirect(f"{FRONTEND_URL}/#/found")
             response.set_cookie(
                 key="access_token",
                 value=jwt_access,
                 httponly=True,
-                secure=True,
-                samesite="Strict",
+                secure=request.is_secure(),
+                samesite="Lax",
                 max_age=3600,
             )
             return response
         else:
-            logger.error("Falha ao adquirir token de acesso.")
-            return JsonResponse({"error": "Falha ao adquirir token de acesso."}, status=400)
+            error_description = token_response.get(
+                "error_description", "Falha ao adquirir token de acesso."
+            )
+            logger.error("Falha ao adquirir token de acesso: %s", error_description)
+            return JsonResponse({"error": error_description}, status=400)
+    except ValueError:
+        logger.warning("Resposta Microsoft rejeitada por state inválido.")
+        return JsonResponse(
+            {"error": "Resposta de autenticação inválida ou expirada."}, status=400
+        )
     except Exception as e:
         logger.error(f"Erro no callback: {e}")
         return JsonResponse({"error": str(e)}, status=500)
+
+
+def microsoft_callback(request):
+    """Valida o callback Microsoft e conclui o Authorization Code Flow."""
+    if request.GET.get("error"):
+        request.session.pop(MICROSOFT_AUTH_FLOW_SESSION_KEY, None)
+        return JsonResponse(
+            {
+                "error": request.GET.get("error_description")
+                or "A autenticação Microsoft foi cancelada."
+            },
+            status=400,
+        )
+
+    if not request.GET.get("code"):
+        logger.error("Código de autorização não fornecido.")
+        return JsonResponse({"error": "Código de autorização não fornecido."}, status=400)
+
+    auth_flow = request.session.pop(MICROSOFT_AUTH_FLOW_SESSION_KEY, None)
+    if not auth_flow:
+        logger.error("Fluxo de autenticação ausente ou expirado.")
+        return JsonResponse(
+            {"error": "Sessão de login expirada. Inicie o login novamente."}, status=400
+        )
+
+    return complete_microsoft_login(request, auth_flow)
 
 
 def get_user_data(access_token):
@@ -727,8 +805,10 @@ class UserProfileView(APIView):
                         "" if not user.first_name and user.last_name else user.last_name
                     ),
                     "email": (
-                        user.email if request.user.id == user_id else ""
-                    ),  # Só mostra email para o próprio usuário
+                        user.email
+                        if request.user.id == user_id
+                        else ""  # Só mostra email para o próprio usuário
+                    ),
                     "matricula": user.username if "@" not in user.username else None,
                     "foto": profile.profile_picture if profile else None,
                     "is_active": user.is_active,
