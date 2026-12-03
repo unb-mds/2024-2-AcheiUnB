@@ -145,6 +145,7 @@ CAMPUS_CATALOG = {
             ("iq", "fs"),
             ("pat_pjc", "fd"),
             ("fd", "icc_north"),
+            ("fef", "beijodromo"),
             ("deposito", "fef"),
             ("deposito", "co"),
             ("co", "fef"),
@@ -152,7 +153,8 @@ CAMPUS_CATALOG = {
             ("estacionamento_norte", "ft"),
             ("estacionamento_norte", "fd"),
             ("estacionamento_sul", "icc_south"),
-            ("estacionamento_sul", "bsas")
+            ("estacionamento_sul", "bsas"),
+            ("estacionamento_sul", "ru")
         ),
     },
 }
@@ -249,8 +251,12 @@ class CampusGraph:
             and bounds["west"] <= longitude <= bounds["east"]
         )
 
-    def serialize(self):
+    def serialize(self, include_edges=None):
         """Representação JSON usada pela API e pelo mapa."""
+        if include_edges is None:
+            from django.conf import settings
+
+            include_edges = getattr(settings, "CAMPUS_GRAPH_SHOW_EDGES", False)
         return {
             "campus": {
                 "id": self.campus_id,
@@ -260,10 +266,15 @@ class CampusGraph:
             "center": self.metadata.get("center"),
             "bounds": self.metadata.get("bounds"),
             "nodes": [
-                {"id": node_id, **node, "neighbors": self.adjacency[node_id]}
+                {
+                    "id": node_id,
+                    **node,
+                    "neighbors": self.adjacency[node_id] if include_edges else [],
+                }
                 for node_id, node in self.nodes.items()
             ],
-            "edges": [list(edge) for edge in self.edges],
+            "edges": [list(edge) for edge in self.edges] if include_edges else [],
+            "edges_visible": bool(include_edges),
             "components_count": len(self.connected_components()),
         }
 

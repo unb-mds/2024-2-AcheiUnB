@@ -10,6 +10,7 @@ services:
       - "8000:8000"
     environment:
       - RUN_MIGRATIONS=true
+      - COLLECT_STATIC=true
       - REDIS_URL=redis://redis:6379/0
       - DJANGO_SETTINGS_MODULE=AcheiUnB.settings
       - PYTHONUNBUFFERED=1
@@ -24,7 +25,22 @@ services:
       - CLOUDINARY_API_KEY=${CLOUDINARY_API_KEY}
       - CLOUDINARY_API_SECRET=${CLOUDINARY_API_SECRET}
     depends_on:
-      - db
+      db:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    healthcheck:
+      test:
+        [
+          "CMD",
+          "python",
+          "-c",
+          "import socket; socket.create_connection(('127.0.0.1', 8000), 2).close()",
+        ]
+      interval: 5s
+      timeout: 3s
+      retries: 12
+      start_period: 20s
     env_file:
       - .env
 
@@ -38,11 +54,22 @@ services:
       - postgres_data:/var/lib/postgresql/data
     ports:
       - "5432:5432"
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
+      interval: 5s
+      timeout: 5s
+      retries: 12
+      start_period: 10s
 
   redis:
     image: redis:7
     ports:
       - "6379:6379"
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 12
 
   celery:
     build:
@@ -53,8 +80,12 @@ services:
       - .:/app
     working_dir: /app
     depends_on:
-      - redis
-      - db
+      redis:
+        condition: service_healthy
+      db:
+        condition: service_healthy
+      web:
+        condition: service_healthy
     environment:
       - RUN_MIGRATIONS=false
       - DJANGO_SETTINGS_MODULE=AcheiUnB.settings
@@ -72,13 +103,19 @@ services:
     build:
       context: .
       dockerfile: Dockerfile
-    command: celery -A AcheiUnB beat --loglevel=info
+    command: celery -A AcheiUnB beat --loglevel=info --schedule=/tmp/celerybeat-schedule
     volumes:
       - .:/app
     working_dir: /app
     depends_on:
-      - redis
-      - db
+      redis:
+        condition: service_healthy
+      db:
+        condition: service_healthy
+      web:
+        condition: service_healthy
+      celery:
+        condition: service_started
     environment:
       - RUN_MIGRATIONS=false
       - DJANGO_SETTINGS_MODULE=AcheiUnB.settings

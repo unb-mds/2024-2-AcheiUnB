@@ -2,6 +2,7 @@ from unittest.mock import patch
 
 import pytest
 from django.contrib.auth import get_user_model
+from django.test import override_settings
 from rest_framework import status
 from rest_framework.test import APITestCase
 
@@ -52,6 +53,7 @@ class CampusGraphAlgorithmTests(APITestCase):
             "icc_center",
             "icc_north",
             "icc_south",
+            "bce",
             "ru",
         }
 
@@ -96,6 +98,22 @@ class CampusGraphAPITests(APITestCase):
         assert len(response.data["nodes"]) == len(campus_graphs["darcy"].nodes)
         assert response.data["components_count"] == 1
         assert {campus["id"] for campus in response.data["campuses"]} == {"darcy"}
+
+    @override_settings(CAMPUS_GRAPH_SHOW_EDGES=False)
+    def test_graph_edges_are_hidden_by_default(self):
+        response = self.client.get("/api/campus-graph/")
+
+        assert response.data["edges"] == []
+        assert response.data["edges_visible"] is False
+        assert all(node["neighbors"] == [] for node in response.data["nodes"])
+
+    @override_settings(CAMPUS_GRAPH_SHOW_EDGES=True)
+    def test_developer_can_enable_graph_edges(self):
+        response = self.client.get("/api/campus-graph/")
+
+        assert response.data["edges"]
+        assert response.data["edges_visible"] is True
+        assert any(node["neighbors"] for node in response.data["nodes"])
 
     def test_rejects_gama_because_it_uses_the_text_catalog(self):
         response = self.client.get("/api/campus-graph/", {"campus": "gama"})

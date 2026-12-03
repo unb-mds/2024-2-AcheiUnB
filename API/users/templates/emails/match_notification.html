@@ -47,6 +47,12 @@
             {{ match.name }}
           </h3>
           <p><strong>Local:</strong> {{ match.location }}</p>
+          {% if match.location_hops is not None %}
+          <p>
+            <strong>Proximidade no campus:</strong>
+            {{ match.location_hops }} pontos de proximidade
+          </p>
+          {% endif %}
           <p>
             <strong>Descrição:</strong> {{ match.description|default:"Sem descrição" }}
           </p>

@@ -19,8 +19,7 @@
           </button>
         </div>
         <p class="text-xs text-gray-600">
-          Clique dentro do Campus Darcy Ribeiro ou em um ponto sugerido. Os locais próximos são
-          percorridos por BFS no grafo do campus.
+          Clique dentro do Campus Darcy Ribeiro ou em um ponto sugerido.
         </p>
       </div>
     </div>
@@ -62,7 +61,7 @@
     </div>
 
     <div v-if="!readOnly && nearbyNodes.length" class="mt-3">
-      <p class="mb-2 text-sm font-semibold text-azul">Pontos próximos por número de ligações</p>
+      <p class="mb-2 text-sm font-semibold text-azul">Pontos próximos</p>
       <div class="flex flex-wrap gap-2">
         <button
           v-for="node in nearbyNodes"
@@ -76,7 +75,7 @@
           "
           @click="selectGraphNode(node)"
         >
-          {{ node.name }} · {{ node.hops }} {{ node.hops === 1 ? "ligação" : "ligações" }}
+          {{ node.name }}
         </button>
       </div>
     </div>
